@@ -148,26 +148,35 @@ pub enum CmdKind {
     Sync,
 }
 
-/// Possible errors when constructing an [ELog]
+/// Error initialising an [ELog]
+///
+/// ```
+/// use std::error::Error;
+/// let err = emlop_lib::ELog::new(&["notfound"]).err().unwrap();
+/// let err_str = match err.source() {
+///     Some(src) => format!("{err}: {src}"),
+///     None => format!("{err}"),
+/// };
+/// assert_eq!(err_str, "Open \"notfound\": No such file or directory (os error 2)");
+/// ```
+#[derive(Snafu, Debug)]
+pub struct ELogError(EError);
+
 #[derive(Snafu, Debug)]
 #[snafu(context(suffix(Err)))]
-pub enum ELogError {
+enum EError {
     #[snafu(display("{op} {file:?}"))]
-    /// Standard IO error
     IO { op: &'static str, file: PathBuf, source: std::io::Error },
-    #[snafu(display("{file:?}: {msg}"))]
-    /// Invalid file format
-    File { msg: &'static str, file: PathBuf },
-    /// Invalid regex
+    #[snafu(display("{file:?}: invalid gzip"))]
+    Gz { file: PathBuf },
+    #[snafu(display("{file:?}: invalid emerge.log"))]
+    Peek { file: PathBuf },
     #[snafu(transparent)]
     Regex { source: regex::Error },
-    #[snafu(transparent)]
-    Pattern { source: glob::PatternError },
-    #[snafu(transparent)]
-    Glob { source: glob::GlobError },
+    #[snafu(display("{pat:?}"))]
+    Pattern { pat: String, source: glob::PatternError },
     #[snafu(display("{msg}"))]
-    /// Bad argument
-    Arg { msg: &'static str },
+    Misc { msg: &'static str },
 }
 
 type FileBuf = BufReader<Box<dyn std::io::Read + Send>>;
@@ -177,7 +186,7 @@ fn open_any_buffered(file: &PathBuf) -> Result<FileBuf, ELogError> {
     let reader = File::open(file).context(IOErr { op: "Open", file })?;
     if file.extension().is_some_and(|e| e == "gz") {
         let gz = GzDecoder::new(reader);
-        ensure!(gz.header().is_some(), FileErr { msg: "invalid gzip header", file });
+        ensure!(gz.header().is_some(), GzErr { file });
         Ok(BufReader::with_capacity(1024 * 64, Box::new(gz)))
     } else {
         Ok(BufReader::with_capacity(1024 * 64, Box::new(reader)))
@@ -209,7 +218,7 @@ impl ELog {
         let mut srcs = Vec::with_capacity(files.len());
         for f in files.iter().map(AsRef::as_ref) {
             let paths = if f.contains(['*', '?', '[']) {
-                glob(f)?.filter_map(Result::ok).collect()
+                glob(f).context(PatternErr { pat: f.to_string() })?.filter_map(Result::ok).collect()
             } else {
                 vec![PathBuf::from(f)]
             };
@@ -219,17 +228,14 @@ impl ELog {
             for p in paths {
                 if srcs.iter().all(|(sp, _, _)| *sp != p) {
                     let mut buf = open_any_buffered(&p)?;
-                    match Self::peek_ts(&mut buf) {
-                        Some(ts) => {
-                            debug!("{p:?} starts at {}", FmtUtc(ts));
-                            srcs.push((p, ts, buf));
-                        },
-                        None => return Err(ELogError::File { msg: "Bad emerge logfile", file: p }),
-                    }
+                    let ts =
+                        Self::peek_ts(&mut buf).ok_or_else(|| EError::Peek { file: p.clone() })?;
+                    debug!("{p:?} starts at {}", FmtUtc(ts));
+                    srcs.push((p, ts, buf));
                 }
             }
         }
-        ensure!(!srcs.is_empty(), ArgErr { msg: "Expected at least one logfile" });
+        ensure!(!srcs.is_empty(), MiscErr { msg: "Expected at least one logfile" });
         srcs.sort_by_key(|s| s.1);
         Ok(Self { srcs,
                   min: i64::MIN,

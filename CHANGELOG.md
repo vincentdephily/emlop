@@ -13,7 +13,7 @@ Feature release
 ## Emlop-lib
 * `ELog::new()` now takes an array of `str|String`
   - Files are preparsed (for sorting purpose) and can be rejected at this early stage
-* `ElogError` has new/updated variants
+* `ElogError` was changed to an opaque struct
 * `HistBound::Run` has been removed in favor of `HistBound::{RunFirst,RunLast}`
 * Fix 'Z' timezone passed to `--from/--to`: treat it as UTC, not local
 
