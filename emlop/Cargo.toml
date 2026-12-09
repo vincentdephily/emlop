@@ -18,15 +18,11 @@ rust-version = "1.90"
 
 [dependencies]
 anyhow = "1.0.32"
-atoi = "3.1.0"
 clap = { version = "~4.6.1", features = ["cargo", "derive"] }
 clap_complete = { version = "~4.6.5", optional = true }
 emlop-lib = {version = "0.9.1", path = "../emlop-lib" }
 env_logger = { version = "0.11.0", default-features = false, features = ["auto-color"] }
-flate2 = {version = "1.0.28", default-features = false, features = ["zlib-rs"]}
-libc = { version = "0.2.126", default-features = false }
 log = "0.4.11"
-regex = { version = "1.10.0", default-features = false, features = ["std", "perf-inline", "perf-literal", "unicode-case"] }
 serde = { version = "1.0.184", features = ["derive"] }
 time = {version = "~0.3.47", features = ["parsing", "formatting", "local-offset", "macros"]}
 toml = {version = "~1.1.2", default-features = false, features = ["std", "serde", "parse"] }
@@ -34,6 +30,8 @@ toml = {version = "~1.1.2", default-features = false, features = ["std", "serde"
 [dev-dependencies]
 assert_cmd = "~2.2.0"
 emlop-lib = {path = "../emlop-lib", features = ["test-helpers"] }
+libc = { version = "0.2.126", default-features = false }
+regex = { version = "1.10.0", default-features = false }
 
 [features]
 # Experimental features, may require nightly compiler.

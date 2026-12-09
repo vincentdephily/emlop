@@ -181,12 +181,10 @@ version = "0.9.1"
 dependencies = [
  "anyhow",
  "assert_cmd",
- "atoi",
  "clap",
  "clap_complete",
  "emlop-lib",
  "env_logger",
- "flate2",
  "libc",
  "log",
  "regex",
