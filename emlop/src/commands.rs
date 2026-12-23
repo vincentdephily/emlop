@@ -156,7 +156,7 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
                 *run_args.entry(p.cmd_kind()).or_insert(0) += 1;
             },
             ELogLine::MergeStart { ts, key, .. } => {
-                merge_start.insert(moves.get(key), (ts, false));
+                merge_start.insert(key, (ts, false));
             },
             ELogLine::MergeBin { key, .. } => {
                 if let Some((_, bin)) = merge_start.get_mut(&key) {
@@ -164,7 +164,7 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
                 }
             },
             ELogLine::MergeStop { ts, ref key, .. } => {
-                if let Some((start_ts, bin)) = merge_start.remove(moves.get_ref(key)) {
+                if let Some((start_ts, bin)) = merge_start.remove(key) {
                     let (tc, tb, _) = pkg_time.entry(moves.get(p.take_ebuild())).or_default();
                     if bin {
                         tb.insert(ts - start_ts);
@@ -174,10 +174,10 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
                 }
             },
             ELogLine::UnmergeStart { ts, key, .. } => {
-                unmerge_start.insert(moves.get(key), ts);
+                unmerge_start.insert(key, ts);
             },
             ELogLine::UnmergeStop { ts, ref key, .. } => {
-                if let Some(start_ts) = unmerge_start.remove(moves.get_ref(key)) {
+                if let Some(start_ts) = unmerge_start.remove(key) {
                     let (_, _, times) = pkg_time.entry(moves.get(p.take_ebuild())).or_default();
                     times.insert(ts - start_ts);
                 }
@@ -353,15 +353,15 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
     for p in elog {
         match p {
             ELogLine::MergeStart { ts, key, .. } => {
-                started.insert(moves.get(key), (ts, false));
+                started.insert(key, (ts, false));
             },
             ELogLine::MergeBin { key, .. } => {
-                if let Some((_, bin)) = started.get_mut(moves.get_ref(&key)) {
+                if let Some((_, bin)) = started.get_mut(&key) {
                     *bin = true;
                 }
             },
             ELogLine::MergeStop { ts, ref key, .. } => {
-                if let Some((start_ts, bin)) = started.remove(moves.get_ref(key)) {
+                if let Some((start_ts, bin)) = started.remove(key) {
                     times.entry((moves.get(p.take_ebuild()), bin))
                          .or_default()
                          .insert(ts - start_ts);

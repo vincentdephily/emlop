@@ -180,14 +180,14 @@ impl PkgMoves {
         Self(r)
     }
 
-    /// Get new package name for `key` (owned)
-    pub fn get(&self, key: String) -> String {
-        self.0.get(&key).cloned().unwrap_or(key)
+    /// Get new package name for `ebuild` (owned)
+    pub fn get(&self, ebuild: String) -> String {
+        self.0.get(&ebuild).cloned().unwrap_or(ebuild)
     }
 
-    /// Get new package name for `key`
-    pub fn get_ref<'a>(&'a self, key: &'a String) -> &'a String {
-        self.0.get(key).unwrap_or(key)
+    /// Get new package name for `ebuild`
+    pub fn get_ref<'a>(&'a self, ebuild: &'a String) -> &'a String {
+        self.0.get(ebuild).unwrap_or(ebuild)
     }
 
     /// Compare update file names in reverse chronological order
