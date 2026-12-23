@@ -64,31 +64,31 @@ fn elog() -> Result<(), Box<dyn std::error::Error>> {
         let kind = format!("{l:?}").split_once(' ').unwrap().0.to_string();
         counts.entry(kind).and_modify(|c| *c += 1).or_insert(1);
         match l {
-            // Handle merge event: save the start time by `key`, and assume it's a normal compilation merge
-            ELogLine::MergeStart { key, ts, .. } => {
-                merges.insert(key, (ts, "BUILD"));
+            // Handle merge event: save the start time by `name+version`, and assume it's a normal compilation merge
+            ELogLine::MergeStart { ts, nv, .. } => {
+                merges.insert(nv.into_name_ver(), (ts, "BUILD"));
             },
             // A separate elog tells us if it is a binary merge
-            ELogLine::MergeBin { key, .. } => {
-                if let Some((_, op)) = merges.get_mut(&key) {
+            ELogLine::MergeBin { nv, .. } => {
+                if let Some((_, op)) = merges.get_mut(nv.name_ver()) {
                     *op = "BIN";
                 }
             },
             // Now that we have the stop time, retrieve the start time and build/bin flag from the hash
-            ELogLine::MergeStop { ref key, ts, .. } => {
-                let (started, op) = merges.remove(key).unwrap_or((ts + 1, "LOST"));
+            ELogLine::MergeStop { ts, nv, .. } => {
+                let (started, op) = merges.remove(nv.name_ver()).unwrap_or((ts + 1, "LOST"));
                 if counts.values().sum::<usize>() <= max {
-                    println!("{} {op} {} in {}s", FmtUtc(ts), l.ebuild_version(), ts - started);
+                    println!("{} {op} {} in {}s", FmtUtc(ts), nv.name_ver(), ts - started);
                 }
             },
             // If you don't care about duration you can simplify things
             ELogLine::UnmergeStart { .. } => (),
-            ELogLine::UnmergeStop { ts, .. } => {
+            ELogLine::UnmergeStop { ts, nv, .. } => {
                 if counts.values().sum::<usize>() <= max {
-                    println!("{} CLEAN {}", FmtUtc(ts), l.ebuild_version());
+                    println!("{} CLEAN {}", FmtUtc(ts), nv.name_ver());
                 }
             },
-            // For sync events there's no `key` to match, so just assume the stop is for the previous start
+            // For sync events there's no `nv` to match, so just assume the stop is for the previous start
             ELogLine::SyncStart { ts, .. } => prev_sync = Some(ts),
             ELogLine::SyncStop { ref repo, ts, .. } => {
                 if counts.values().sum::<usize>() <= max {

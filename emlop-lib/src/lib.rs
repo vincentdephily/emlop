@@ -6,7 +6,7 @@
 //!
 //! * [ELog] returns an iterator of [ELogLine]s, with filters for variant, timestamp, and
 //!   content. Some post-analysis is needed, for example matching a `MergeStop` to a previous
-//!   `MergeStart` (using their `key` field), to tell how long that merge took.
+//!   `MergeStart` (using their `nv.name_ver()`), to tell how long that merge took.
 //! * [PkgMoves] returns the newest name of a renamed package.
 //!
 //! # Gathering info about ongoing merge

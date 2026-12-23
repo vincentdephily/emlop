@@ -1,6 +1,6 @@
 //! Handles emerge.log parsing.
 
-use crate::{FmtUtc, HistBound};
+use crate::{FmtUtc, HistBound, NameVersion};
 use atoi::FromRadix10;
 use flate2::read::GzDecoder;
 use glob::glob;
@@ -21,8 +21,8 @@ pub const DEFAULT_EMERGELOG: &str = "/var/log/emerge.log";
 
 /// A parsed `emerge.log` line
 ///
-/// Each variant corresponds to one interesting log line. The `key` can normaly be used to match
-/// related lines together (the ones with the same prefix).
+/// Each variant corresponds to one interesting log line. `nv.name_ver()` can normaly be used to
+/// match related lines together.
 ///
 /// See the [ELog] struct, and the [elog.rs](../src/elog/elog.rs.html) example.
 #[derive(Debug)]
@@ -32,77 +32,21 @@ pub enum ELogLine {
     /// There's no RunStop, because matching a Stop to the correct Start is too unreliable
     RunStart { ts: i64, args: String },
     /// Merge started (might never complete).
-    MergeStart { ts: i64, key: String, pos: usize },
+    MergeStart { ts: i64, nv: NameVersion },
     /// Merge is a binary merge.
-    MergeBin { ts: i64, key: String, pos: usize },
+    MergeBin { ts: i64, nv: NameVersion },
     /// Merge completed.
-    MergeStop { ts: i64, key: String, pos: usize },
+    MergeStop { ts: i64, nv: NameVersion },
     /// Unmerge started (might never complete).
-    UnmergeStart { ts: i64, key: String, pos: usize },
+    UnmergeStart { ts: i64, nv: NameVersion },
     /// Unmerge completed.
-    UnmergeStop { ts: i64, key: String, pos: usize },
+    UnmergeStop { ts: i64, nv: NameVersion },
     /// Sync started (might never complete).
     SyncStart { ts: i64 },
     /// Sync completed.
     SyncStop { ts: i64, repo: String },
 }
 impl ELogLine {
-    /// Get the ebuild as an `&str`
-    ///
-    /// Panics for `Run` and `Sync` variants
-    pub fn ebuild(&self) -> &str {
-        match self {
-            Self::MergeStart { key, pos, .. }
-            | Self::MergeBin { key, pos, .. }
-            | Self::MergeStop { key, pos, .. }
-            | Self::UnmergeStart { key, pos, .. }
-            | Self::UnmergeStop { key, pos, .. } => &key[..(*pos - 1)],
-            _ => unreachable!("No ebuild for {:?}", self),
-        }
-    }
-    /// Get the ebuild as an owned `String` (existing allocation), consuming self
-    ///
-    /// Panics for `Run` and `Sync` variants
-    pub fn take_ebuild(self) -> String {
-        match self {
-            Self::MergeStart { mut key, pos, .. }
-            | Self::MergeBin { mut key, pos, .. }
-            | Self::MergeStop { mut key, pos, .. }
-            | Self::UnmergeStart { mut key, pos, .. }
-            | Self::UnmergeStop { mut key, pos, .. } => {
-                key.truncate(pos - 1);
-                key
-            },
-            _ => unreachable!("No ebuild for {:?}", self),
-        }
-    }
-    #[cfg(test)]
-    /// Get the version as an `&str`
-    ///
-    /// Panics for `Run` and `Sync` variants
-    pub fn version(&self) -> &str {
-        match self {
-            Self::MergeStart { key, pos, .. }
-            | Self::MergeBin { key, pos, .. }
-            | Self::MergeStop { key, pos, .. }
-            | Self::UnmergeStart { key, pos, .. }
-            | Self::UnmergeStop { key, pos, .. } => &key[*pos..],
-            _ => unreachable!("No version for {:?}", self),
-        }
-    }
-    /// Get ebuild-version as an `&str`
-    ///
-    /// Panics for `Run` and `Sync` variants
-    pub fn ebuild_version(&self) -> &str {
-        match self {
-            Self::MergeStart { key, .. }
-            | Self::MergeBin { key, .. }
-            | Self::MergeStop { key, .. }
-            | Self::UnmergeStart { key, .. }
-            | Self::UnmergeStop { key, .. } => key,
-            _ => unreachable!("No ebuild/version for {:?}", self),
-        }
-    }
     /// Get the unix timestamp
     pub const fn ts(&self) -> i64 {
         match self {
@@ -547,7 +491,7 @@ fn parse_mergestart(enabled: bool, ts: i64, line: &[u8], filter: &Filter) -> Opt
     let mut tokens = line.split(|c| *c == b' ');
     let atom = from_utf8(tokens.nth(5)?).ok()?;
     let pos = parse_version(atom, filter)?;
-    Some(ELogLine::MergeStart { ts, key: atom.to_owned(), pos })
+    Some(ELogLine::MergeStart { ts, nv: NameVersion::new(atom.to_owned(), pos) })
 }
 
 /// === (1 of 1) Merging Binary (www-client/falkon-24.08.3::/var/cache/binpkgs/www-client/falkon-24.08.3.gpkg.tar)
@@ -563,7 +507,7 @@ fn parse_mergebin(enabled: bool, ts: i64, line: &[u8], filter: &Filter) -> Optio
     let p3 = memchr(b':', &line[p2..])? + p2;
     let atom = from_utf8(&line[p2..p3]).ok()?;
     let pos = parse_version(atom, filter)?;
-    Some(ELogLine::MergeBin { ts, key: atom.to_owned(), pos })
+    Some(ELogLine::MergeBin { ts, nv: NameVersion::new(atom.to_owned(), pos) })
 }
 
 /// ::: completed emerge (1 of 1) www-client/falkon-24.08.3 to /
@@ -574,7 +518,7 @@ fn parse_mergestop(enabled: bool, ts: i64, line: &[u8], filter: &Filter) -> Opti
     let mut tokens = line.split(|c| *c == b' ');
     let atom = from_utf8(tokens.nth(6)?).ok()?;
     let pos = parse_version(atom, filter)?;
-    Some(ELogLine::MergeStop { ts, key: atom.to_owned(), pos })
+    Some(ELogLine::MergeStop { ts, nv: NameVersion::new(atom.to_owned(), pos) })
 }
 
 /// === Unmerging... (app-portage/getuto-1.13)
@@ -585,7 +529,7 @@ fn parse_unmergestart(enabled: bool, ts: i64, line: &[u8], filter: &Filter) -> O
     let p1 = memchr(b'(', line)? + 1;
     let atom = from_utf8(&line[p1..line.len() - 1]).ok()?;
     let pos = parse_version(atom, filter)?;
-    Some(ELogLine::UnmergeStart { ts, key: atom.to_owned(), pos })
+    Some(ELogLine::UnmergeStart { ts, nv: NameVersion::new(atom.to_owned(), pos) })
 }
 
 /// >>> unmerge success: www-client/falkon-24.08.3
@@ -596,7 +540,7 @@ fn parse_unmergestop(enabled: bool, ts: i64, line: &[u8], filter: &Filter) -> Op
     let p1 = memrchr(b' ', line)? + 1;
     let atom = from_utf8(&line[p1..]).ok()?;
     let pos = parse_version(atom, filter)?;
-    Some(ELogLine::UnmergeStop { ts, key: atom.to_owned(), pos })
+    Some(ELogLine::UnmergeStop { ts, nv: NameVersion::new(atom.to_owned(), pos) })
 }
 
 /// >>> Syncing repository 'gentoo' into '/usr/portage'...
@@ -689,22 +633,22 @@ mod tests {
         let mut counts: HashMap<String, usize> = HashMap::new();
         // Check that all items look valid
         for p in elog {
-            let (kind, ts, ebuild, version) = match p {
+            let (kind, ts, name, version) = match p {
                 ELogLine::RunStart { ts, .. } => ("RStart", ts, "c/e", "1"),
-                ELogLine::MergeStart { ts, .. } => ("MStart", ts, p.ebuild(), p.version()),
-                ELogLine::MergeBin { ts, .. } => ("MBin", ts, p.ebuild(), p.version()),
-                ELogLine::MergeStop { ts, .. } => ("MStop", ts, p.ebuild(), p.version()),
-                ELogLine::UnmergeStart { ts, .. } => ("UStart", ts, p.ebuild(), p.version()),
-                ELogLine::UnmergeStop { ts, .. } => ("UStop", ts, p.ebuild(), p.version()),
+                ELogLine::MergeStart { ts, ref nv, .. } => ("MStart", ts, nv.name(), nv.ver()),
+                ELogLine::MergeBin { ts, ref nv, .. } => ("MBin", ts, nv.name(), nv.ver()),
+                ELogLine::MergeStop { ts, ref nv, .. } => ("MStop", ts, nv.name(), nv.ver()),
+                ELogLine::UnmergeStart { ts, ref nv, .. } => ("UStart", ts, nv.name(), nv.ver()),
+                ELogLine::UnmergeStop { ts, ref nv, .. } => ("UStop", ts, nv.name(), nv.ver()),
                 ELogLine::SyncStart { ts, .. } => ("SStart", ts, "c/e", "1"),
                 ELogLine::SyncStop { ts, .. } => ("SStop", ts, "c/e", "1"),
             };
             *counts.entry(kind.to_string()).or_insert(0) += 1;
-            *counts.entry(ebuild.to_string()).or_insert(0) += 1;
+            *counts.entry(name.to_string()).or_insert(0) += 1;
             assert!(ts >= filter_mints.unwrap_or(mints) && ts <= filter_maxts.unwrap_or(maxts),
                     "Out of bound date {} in  in {p:?}",
                     FmtUtc(ts));
-            assert!(re_atom.is_match(ebuild), "Invalid ebuild atom {} in {p:?}", ebuild);
+            assert!(re_atom.is_match(name), "Invalid ebuild atom {} in {p:?}", name);
             assert!(re_version.is_match(version), "Invalid version {} in {p:?}", version);
         }
         // Check that we got the right number of each kind
@@ -999,7 +943,7 @@ mod bench {
     /// Vec<String> of package categ/name-version
     static PKGS: LazyLock<Vec<String>> = LazyLock::new(|| {
         let f = |p| match p {
-            ELogLine::MergeStart { key, .. } => Some(key),
+            ELogLine::MergeStart { nv, .. } => Some(nv.into_name_ver()),
             _ => None,
         };
         let pkgs: Vec<_> = bench_log().into_iter().filter_map(f).collect();

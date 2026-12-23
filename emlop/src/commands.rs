@@ -31,35 +31,35 @@ pub fn cmd_log(gc: Conf, sc: ConfLog) -> Result<bool, Error> {
                     tbl.row([&[&FmtDate(ts)], &[], &[&"Emerge ", &args]]);
                 }
             },
-            ELogLine::MergeStart { ts, key, .. } => {
+            ELogLine::MergeStart { ts, nv, .. } => {
                 // This'll overwrite any previous entry, if a merge started but never finished
-                merges.insert(key, (ts, false));
+                merges.insert(nv.into_name_ver(), (ts, false));
             },
-            ELogLine::MergeBin { key, .. } => {
-                if let Some((_, bin)) = merges.get_mut(&key) {
+            ELogLine::MergeBin { nv, .. } => {
+                if let Some((_, bin)) = merges.get_mut(nv.name_ver()) {
                     *bin = true;
                 }
             },
-            ELogLine::MergeStop { ts, ref key, .. } => {
+            ELogLine::MergeStop { ts, ref nv, .. } => {
                 found += 1;
-                let (started, bin) = merges.remove(key).unwrap_or((ts + 1, false));
+                let (started, bin) = merges.remove(nv.name_ver()).unwrap_or((ts + 1, false));
                 if found <= sc.first {
                     tbl.row([&[&FmtDate(if sc.starttime { started } else { ts })],
                              &[&FmtDur(ts - started)],
-                             &[if bin { &gc.binmerge } else { &gc.merge }, &p.ebuild_version()]]);
+                             &[if bin { &gc.binmerge } else { &gc.merge }, &nv.name_ver()]]);
                 }
             },
-            ELogLine::UnmergeStart { ts, key, .. } => {
+            ELogLine::UnmergeStart { ts, nv, .. } => {
                 // This'll overwrite any previous entry, if an unmerge started but never finished
-                unmerges.insert(key, ts);
+                unmerges.insert(nv.into_name_ver(), ts);
             },
-            ELogLine::UnmergeStop { ts, ref key, .. } => {
+            ELogLine::UnmergeStop { ts, nv, .. } => {
                 found += 1;
-                let started = unmerges.remove(key).unwrap_or(ts + 1);
+                let started = unmerges.remove(nv.name_ver()).unwrap_or(ts + 1);
                 if found <= sc.first {
                     tbl.row([&[&FmtDate(if sc.starttime { started } else { ts })],
                              &[&FmtDur(ts - started)],
-                             &[&gc.unmerge, &p.ebuild_version()]]);
+                             &[&gc.unmerge, &nv.name_ver()]]);
                 }
             },
             ELogLine::SyncStart { ts } => {
@@ -155,17 +155,17 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
             ELogLine::RunStart { .. } => {
                 *run_args.entry(p.cmd_kind()).or_insert(0) += 1;
             },
-            ELogLine::MergeStart { ts, key, .. } => {
-                merge_start.insert(key, (ts, false));
+            ELogLine::MergeStart { ts, nv, .. } => {
+                merge_start.insert(nv.into_name_ver(), (ts, false));
             },
-            ELogLine::MergeBin { key, .. } => {
-                if let Some((_, bin)) = merge_start.get_mut(&key) {
+            ELogLine::MergeBin { nv, .. } => {
+                if let Some((_, bin)) = merge_start.get_mut(nv.name_ver()) {
                     *bin = true;
                 }
             },
-            ELogLine::MergeStop { ts, ref key, .. } => {
-                if let Some((start_ts, bin)) = merge_start.remove(key) {
-                    let (tc, tb, _) = pkg_time.entry(moves.get(p.take_ebuild())).or_default();
+            ELogLine::MergeStop { ts, nv, .. } => {
+                if let Some((start_ts, bin)) = merge_start.remove(nv.name_ver()) {
+                    let (tc, tb, _) = pkg_time.entry(moves.get(nv.into_name())).or_default();
                     if bin {
                         tb.insert(ts - start_ts);
                     } else {
@@ -173,12 +173,12 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
                     }
                 }
             },
-            ELogLine::UnmergeStart { ts, key, .. } => {
-                unmerge_start.insert(key, ts);
+            ELogLine::UnmergeStart { ts, nv, .. } => {
+                unmerge_start.insert(nv.into_name_ver(), ts);
             },
-            ELogLine::UnmergeStop { ts, ref key, .. } => {
-                if let Some(start_ts) = unmerge_start.remove(key) {
-                    let (_, _, times) = pkg_time.entry(moves.get(p.take_ebuild())).or_default();
+            ELogLine::UnmergeStop { ts, nv, .. } => {
+                if let Some(start_ts) = unmerge_start.remove(nv.name_ver()) {
+                    let (_, _, times) = pkg_time.entry(moves.get(nv.into_name())).or_default();
                     times.insert(ts - start_ts);
                 }
             },
@@ -352,17 +352,17 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
     let mut times: HashMap<(String, bool), Times> = HashMap::new();
     for p in elog {
         match p {
-            ELogLine::MergeStart { ts, key, .. } => {
-                started.insert(key, (ts, false));
+            ELogLine::MergeStart { ts, nv, .. } => {
+                started.insert(nv.into_name_ver(), (ts, false));
             },
-            ELogLine::MergeBin { key, .. } => {
-                if let Some((_, bin)) = started.get_mut(&key) {
+            ELogLine::MergeBin { nv, .. } => {
+                if let Some((_, bin)) = started.get_mut(nv.name_ver()) {
                     *bin = true;
                 }
             },
-            ELogLine::MergeStop { ts, ref key, .. } => {
-                if let Some((start_ts, bin)) = started.remove(key) {
-                    times.entry((moves.get(p.take_ebuild()), bin))
+            ELogLine::MergeStop { ts, nv, .. } => {
+                if let Some((start_ts, bin)) = started.remove(nv.name_ver()) {
+                    times.entry((moves.get(nv.into_name()), bin))
                          .or_default()
                          .insert(ts - start_ts);
                 }
@@ -384,7 +384,7 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
         // Plus emerge.log after main process start time, if we didn't see specific processes
         if einfo.pkgs.is_empty() {
             for (p, (t, b)) in started.iter() {
-                if *t > einfo.start && r.iter().all(|r| r.ebuild_version() != p) {
+                if *t > einfo.start && r.iter().all(|r| r.nv.name_ver() != p) {
                     r.push(Pkg::try_new(p, *b).expect("started key should parse as Pkg"))
                 }
             }
@@ -419,14 +419,14 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
             totbuild += 1;
         }
         // Find the elapsed time, if currently running
-        let elapsed = match started.remove(p.ebuild_version()) {
+        let elapsed = match started.remove(p.nv.name_ver()) {
             Some((s, _)) if einfo.pkgs.contains(&p) => now - s,
             Some((s, _)) if einfo.pkgs.is_empty() && s > einfo.start => now - s,
             _ => 0,
         };
 
         // Find the predicted time and adjust counters
-        let (fmtpred, pred) = if let Some(t) = times.get(&(p.ebuild().to_string(), p.bin))
+        let (fmtpred, pred) = if let Some(t) = times.get(&(p.nv.name().to_owned(), p.bin))
                                  && let Some(pred) = t.pred(sc.lim, sc.avg)
         {
             (FmtDur(pred), pred)
@@ -442,11 +442,11 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
         if sc.show.merge && totcount <= sc.first {
             if elapsed > 0 {
                 let stage = get_buildlog(&p, &sc.tmpdirs, 50).unwrap_or_default();
-                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.ebuild_version()],
+                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.nv.name_ver()],
                          &[&fmtpred],
                          &[&gc.clr, &"- ", &FmtDur(elapsed), &gc.clr, &stage]]);
             } else {
-                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.ebuild_version()],
+                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.nv.name_ver()],
                          &[&fmtpred],
                          &[]]);
             }
@@ -521,19 +521,19 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
     let mut tbl = Table::new(&gc).align_left(0).align_left(1).last(sc.last).header(h);
     for p in elog {
         match p {
-            ELogLine::MergeStart { ts, key, .. } => {
+            ELogLine::MergeStart { ts, nv, .. } => {
                 // This'll overwrite any previous entry, if a merge started but never finished
-                pkg_starts.insert(key, (ts, false));
+                pkg_starts.insert(nv.into_name_ver(), (ts, false));
             },
-            ELogLine::MergeBin { key, .. } => {
-                if let Some((_, bin)) = pkg_starts.get_mut(&key) {
+            ELogLine::MergeBin { nv, .. } => {
+                if let Some((_, bin)) = pkg_starts.get_mut(nv.name_ver()) {
                     *bin = true;
                 }
             },
-            ELogLine::MergeStop { ts, ref key, .. } => {
+            ELogLine::MergeStop { ts, nv, .. } => {
                 found += 1;
-                if let Some((start, bin)) = pkg_starts.remove(key) {
-                    let times = pkg_times.entry((p.ebuild().to_owned(), bin)).or_default();
+                if let Some((start, bin)) = pkg_starts.remove(nv.name_ver()) {
+                    let times = pkg_times.entry((nv.name().to_owned(), bin)).or_default();
                     let real = ts - start;
                     let samples = times.count.min(sc.lim.into());
                     match times.pred(sc.lim, sc.avg) {
@@ -541,7 +541,7 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
                             if sc.show.merge {
                                 tbl.row([&[&FmtDate(ts)],
                                          &[if bin { &gc.binmerge } else { &gc.merge },
-                                           &p.ebuild_version()],
+                                           &nv.name_ver()],
                                          &[&FmtDur(real)],
                                          &[],
                                          &[],
@@ -553,13 +553,13 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
                             if sc.show.merge {
                                 tbl.row([&[&FmtDate(ts)],
                                          &[if bin { &gc.binmerge } else { &gc.merge },
-                                           &p.ebuild_version()],
+                                           &nv.name_ver()],
                                          &[&FmtDur(real)],
                                          &[&FmtDur(pred)],
                                          &[&gc.cnt, &samples],
                                          &[&gc.clr, &format!("{err:.1}")]])
                             }
-                            pkg_errs.entry((p.ebuild().to_owned(), bin)).or_default().push(err);
+                            pkg_errs.entry((nv.into_name(), bin)).or_default().push(err);
                         },
                     }
                     times.insert(real);
@@ -615,8 +615,8 @@ pub fn cmd_complete(gc: Conf, sc: ConfComplete) -> Result<bool, Error> {
     let elog = ELog::new(&gc.logfiles)?.search(&term, false)?;
     let mut pkgs: HashSet<String> = HashSet::new();
     for p in elog {
-        if let ELogLine::MergeStart { .. } = p {
-            let e = p.take_ebuild();
+        if let ELogLine::MergeStart { nv, .. } = p {
+            let e = nv.into_name();
             if !pkgs.contains(&e) {
                 println!("{e}");
                 pkgs.insert(e);

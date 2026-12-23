@@ -11,39 +11,63 @@ use std::{collections::HashMap,
           path::PathBuf,
           time::Instant};
 
-/// Package name, version, and binary flag
+/// Package name/version
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Pkg {
+pub struct NameVersion {
     key: String,
     pos: usize,
-    /// Whether package is (getting) installed from binary or compiled
-    pub bin: bool,
 }
-impl Pkg {
-    /// Parse a string like "app-portage/emlop-0.9.0" into a `Pkg`
+impl NameVersion {
+    /// Parse a string like "app-portage/emlop-0.9.0" into `Self`
     // Algorithm is taken from history.rs and more thoroughly tested there
-    pub fn try_new(key: &str, bin: bool) -> Option<Self> {
+    pub fn try_new(key: &str) -> Option<Self> {
         let mut pos = 0;
         loop {
             pos += key[pos..].find('-')?;
             if pos > 0 && key.as_bytes().get(pos + 1)?.is_ascii_digit() {
-                return Some(Self { key: key.to_string(), pos: pos + 1, bin });
+                return Some(Self { key: key.to_string(), pos: pos + 1 });
             }
             pos += 1;
         }
     }
-    /// Return the "app-portage/emlop" part
-    pub fn ebuild(&self) -> &str {
+    /// Create new Pkg using precomputed pos (not public, because unchecked)
+    pub(crate) fn new(key: String, pos: usize) -> Self {
+        Self { key, pos }
+    }
+    /// Return the full "app-portage/emlop-0.9.0" (ref)
+    pub fn name_ver(&self) -> &str {
+        &self.key
+    }
+    /// Return the full "app-portage/emlop-0.9.0" (owned)
+    pub fn into_name_ver(self) -> String {
+        self.key
+    }
+    /// Return the "app-portage/emlop" part (ref)
+    pub fn name(&self) -> &str {
         &self.key[..(self.pos - 1)]
     }
-    #[cfg(test)]
-    /// Return the "0.9.0" part
-    pub fn version(&self) -> &str {
+    /// Return the "app-portage/emlop" part (owned)
+    pub fn into_name(mut self) -> String {
+        self.key.truncate(self.pos - 1);
+        self.key
+    }
+    /// Return the "0.9.0" part (ref)
+    pub fn ver(&self) -> &str {
         &self.key[self.pos..]
     }
-    /// Return the full "app-portage/emlop-0.9.0" part
-    pub fn ebuild_version(&self) -> &str {
-        &self.key
+}
+
+/// Package name/version plus binary flag
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Pkg {
+    /// Name and version
+    pub nv: NameVersion,
+    /// Whether package is (getting) installed from binary or compiled
+    pub bin: bool,
+}
+impl Pkg {
+    pub fn try_new(key: &str, bin: bool) -> Option<Self> {
+        Some(Self { nv: NameVersion::try_new(key)?, bin })
     }
 }
 
@@ -254,7 +278,7 @@ pub const DEFAULT_TMPDIR: &str = "/var/tmp";
 /// * `max` is the line length extracted from the log
 pub fn get_buildlog(pkg: &Pkg, tmpdirs: &Vec<PathBuf>, max: usize) -> Option<String> {
     for dir in tmpdirs {
-        let name = dir.join("portage").join(pkg.ebuild_version()).join("temp/build.log");
+        let name = dir.join("portage").join(pkg.nv.name_ver()).join("temp/build.log");
         if let Ok(file) = File::open(&name).map_err(|e| warn!("Cannot open {name:?}: {e}")) {
             info!("Build log: {}", name.display());
             return Some(read_buildlog(file, max));
@@ -290,7 +314,7 @@ mod tests {
 
     impl PartialEq<(&str, &str)> for Pkg {
         fn eq(&self, p: &(&str, &str)) -> bool {
-            self.ebuild() == p.0 && self.version() == p.1
+            self.nv.name() == p.0 && self.nv.ver() == p.1
         }
     }
 
@@ -350,7 +374,8 @@ mod tests {
 
     #[test]
     fn pkg_new() {
-        assert_eq!(Some(Pkg { key: String::from("foo-1.2"), pos: 4, bin: true }),
+        assert_eq!(Some(Pkg { nv: NameVersion { key: String::from("foo-1.2"), pos: 4 },
+                              bin: true }),
                    Pkg::try_new("foo-1.2", true));
         assert_eq!(None, Pkg::try_new("foo1.2", true));
     }

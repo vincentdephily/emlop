@@ -13,6 +13,9 @@ Feature release
 ## Emlop-lib
 * `ELog::new()` now takes an array of `str|String`
   - Files are preparsed (for sorting purpose) and can be rejected at this early stage
+* The `key,pos` fields of `ELogLine::*` and `Pkg` have been replaced by a `nv: NameVersion` field
+  - The `NameVersion` methods match the ELogLine ones but are less error-prone and more composable
+  - Renamed for clarity and conciseness: `ebuild->name`, `version->ver`, and `into_*` for owned variants
 * `ElogError` was changed to an opaque struct
 * `HistBound::Run` has been removed in favor of `HistBound::{RunFirst,RunLast}`
 * Fix 'Z' timezone passed to `--from/--to`: treat it as UTC, not local
