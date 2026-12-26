@@ -11,7 +11,7 @@ use std::{collections::HashMap,
           path::PathBuf,
           time::Instant};
 
-/// Package name/version
+/// Package (aka ebuild) name and version
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NameVersion {
     key: String,
@@ -19,6 +19,8 @@ pub struct NameVersion {
 }
 impl NameVersion {
     /// Parse a string like "app-portage/emlop-0.9.0" into `Self`
+    ///
+    /// Mostly intended for internal use and unit testing.
     // Algorithm is taken from history.rs and more thoroughly tested there
     pub fn try_new(key: &str) -> Option<Self> {
         let mut pos = 0;
@@ -30,30 +32,59 @@ impl NameVersion {
             pos += 1;
         }
     }
-    /// Create new Pkg using precomputed pos (not public, because unchecked)
+    /// Create new [Self] using precomputed `pos` (not public, because unchecked)
     pub(crate) fn new(key: String, pos: usize) -> Self {
         Self { key, pos }
     }
-    /// Return the full "app-portage/emlop-0.9.0" (ref)
+    /// Return the full `"app-portage/emlop-0.9.0"` (ref)
     pub fn name_ver(&self) -> &str {
         &self.key
     }
-    /// Return the full "app-portage/emlop-0.9.0" (owned)
+    /// Return the full `"app-portage/emlop-0.9.0"` (owned)
     pub fn into_name_ver(self) -> String {
         self.key
     }
-    /// Return the "app-portage/emlop" part (ref)
+    /// Return the `"app-portage/emlop"` part (ref)
     pub fn name(&self) -> &str {
         &self.key[..(self.pos - 1)]
     }
-    /// Return the "app-portage/emlop" part (owned)
+    /// Return the `"app-portage/emlop"` part (owned)
     pub fn into_name(mut self) -> String {
         self.key.truncate(self.pos - 1);
         self.key
     }
-    /// Return the "0.9.0" part (ref)
+    /// Return the `"app-portage/emlop"` part, using the updated name (ref)
+    ///
+    /// This is equivalent to `nv.moved().name()` but more efficient,
+    pub fn moved_name<'a>(&'a self, moves: &'a PkgMoves) -> &'a str {
+        match moves.0.get(&self.key[..self.pos - 1]) {
+            Some(new) => new,
+            None => &self.key[..self.pos - 1],
+        }
+    }
+    /// Return the `"app-portage/emlop"` part, using the updated name (owned)
+    ///
+    /// This is equivalent to `nv.moved().into_name()` but more efficient,
+    pub fn into_moved_name(mut self, moves: &PkgMoves) -> String {
+        match moves.0.get(&self.key[..self.pos - 1]) {
+            Some(new) => new.clone(),
+            None => {
+                self.key.truncate(self.pos - 1);
+                self.key
+            }
+        }
+    }
+    /// Return the `"0.9.0"` part (ref)
     pub fn ver(&self) -> &str {
         &self.key[self.pos..]
+    }
+    /// Replace name with the latest one according to [PkgMoves]
+    pub fn moved(mut self, moves: &PkgMoves) -> Self {
+        if let Some(new) = moves.0.get(&self.key[..self.pos - 1]) {
+            self.key.replace_range(..self.pos - 1, new);
+            self.pos = new.len() + 1;
+        }
+        self
     }
 }
 
@@ -191,10 +222,22 @@ impl ArgParse<String, ()> for ResumeKind {
     }
 }
 
-/// Map old ebuild name to new one
+/// Map old ebuild names to new ones
 ///
-/// For example `dev-util/lldb -> llvm-core/lldb`.
-/// The quarterly updates files are only present for renames that happened after the OS was installed.
+/// Portage keeps track of ebuild renames (for example `dev-util/lldb -> llvm-core/lldb`), in
+/// quarterly updates files. Emlop can use that info to retain merge statistics accros renames.
+///
+/// [PkgMoves] holds the mapping, and [NameVersion] does the lookups.
+///
+/// ```
+/// # use emlop_lib::*;
+/// // Load the package move definitions referenced by the mtime db
+/// let db = Mtimedb::new("tests/mtimedb.updates");
+/// let moves = PkgMoves::new(&db);
+/// // Lookup the new name of `doxygen`
+/// let nv = NameVersion::try_new("app-doc/doxygen-1.2").expect("Invalid NameVersion atom");
+/// assert_eq!(nv.moved(&moves).name_ver(), "app-text/doxygen-1.2");
+/// ```
 pub struct PkgMoves(HashMap<String, String>);
 impl PkgMoves {
     /// Parse package moves using file list from portagedb
@@ -202,16 +245,6 @@ impl PkgMoves {
         let r = Self::try_new(db).unwrap_or_default();
         trace!("Package moves: {r:?}");
         Self(r)
-    }
-
-    /// Get new package name for `ebuild` (owned)
-    pub fn get(&self, ebuild: String) -> String {
-        self.0.get(&ebuild).cloned().unwrap_or(ebuild)
-    }
-
-    /// Get new package name for `ebuild`
-    pub fn get_ref<'a>(&'a self, ebuild: &'a String) -> &'a String {
-        self.0.get(ebuild).unwrap_or(ebuild)
     }
 
     /// Compare update file names in reverse chronological order
@@ -422,7 +455,9 @@ mod tests {
               "chain/v3",
               "chain from old should point to new (trace \"using move...\")")]
         {
-            assert_eq!(moves.get(String::from(have)), String::from(want), "{why}");
+            let nvh = NameVersion::try_new(&format!("{have}-1.2.3")).unwrap();
+            let nvw = NameVersion::try_new(&format!("{want}-1.2.3")).unwrap();
+            assert_eq!(nvh.moved(&moves), nvw, "{why}");
         }
     }
 }
