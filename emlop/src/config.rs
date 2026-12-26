@@ -8,7 +8,7 @@ mod types;
 pub use crate::config::types::*;
 use crate::{config::toml::Toml,
             datetime::{DateStyle, Timespan, get_offset},
-            parse::{AnsiStr, Theme}};
+            theme::{AnsiStr, Theme}};
 use anyhow::Error;
 use clap::ArgMatches;
 use emlop_lib::*;

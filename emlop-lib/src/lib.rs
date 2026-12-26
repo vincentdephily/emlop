@@ -29,19 +29,19 @@
 //! * `unstable`: Add benchmarks
 
 mod ansi;
+mod arg;
 mod current;
 mod datetime;
 mod history;
 mod pkg;
 mod proces;
 mod stats;
-mod types;
 
 pub use ansi::*;
+pub use arg::*;
 pub use current::*;
 pub use datetime::*;
 pub use history::*;
 pub use pkg::*;
 pub use proces::*;
 pub use stats::*;
-pub use types::*;

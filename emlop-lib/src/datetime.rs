@@ -1,4 +1,4 @@
-use crate::types::{ArgError, ArgParse};
+use crate::{ArgError, ArgParse};
 use atoi::FromRadix10;
 use snafu::prelude::*;
 use std::str::FromStr;

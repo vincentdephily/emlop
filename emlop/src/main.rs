@@ -3,8 +3,9 @@
 mod commands;
 mod config;
 mod datetime;
-mod parse;
+mod proces;
 mod table;
+mod theme;
 
 use crate::config::Configs;
 use emlop_lib::ArgError;
