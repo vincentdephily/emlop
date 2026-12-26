@@ -34,6 +34,7 @@
 # limit = 20
 # group = "y"
 # mtimedbfile = "/var/cache/edb/mtimedb"
+# aggregate = "name"
 [accuracy]
 # show = "mt"
 # avg = "arith"

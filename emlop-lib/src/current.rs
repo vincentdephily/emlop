@@ -11,6 +11,35 @@ use std::{collections::HashMap,
           path::PathBuf,
           time::Instant};
 
+/// Parts of a ebuild name-version
+///
+/// Eg `app-portage/emlop-1.2.3-r4` splits into `categ/name-major.minor.patch-revision`
+#[derive(Clone, Copy)]
+#[cfg_attr(test, derive(Debug))]
+pub enum NameVersionPart {
+    Categ,
+    Name,
+    Major,
+    Minor,
+    Patch,
+    Revision,
+}
+impl ArgParse<String, ()> for NameVersionPart {
+    fn parse(v: &String, _: (), s: &'static str) -> Result<Self, ArgError> {
+        match v.as_str() {
+            "c" | "category" => Ok(Self::Categ),
+            "n" | "name" => Ok(Self::Name),
+            "m" | "major" => Ok(Self::Major),
+            "i" | "minor" => Ok(Self::Minor),
+            "p" | "patch" => Ok(Self::Patch),
+            "r" | "revision" => Ok(Self::Revision),
+            _ => {
+                Err(ArgError::new(v, s).pos("(c)ategory (n)ame (m)ajor m(i)nor (p)atch (r)evision"))
+            },
+        }
+    }
+}
+
 /// Package (aka ebuild) name and version
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NameVersion {
@@ -19,8 +48,6 @@ pub struct NameVersion {
 }
 impl NameVersion {
     /// Parse a string like "app-portage/emlop-0.9.0" into `Self`
-    ///
-    /// Mostly intended for internal use and unit testing.
     // Algorithm is taken from history.rs and more thoroughly tested there
     pub fn try_new(key: &str) -> Option<Self> {
         let mut pos = 0;
@@ -55,7 +82,7 @@ impl NameVersion {
     }
     /// Return the `"app-portage/emlop"` part, using the updated name (ref)
     ///
-    /// This is equivalent to `nv.moved().name()` but more efficient,
+    /// This is equivalent to `nv.moved(&moves).name()` but more efficient,
     pub fn moved_name<'a>(&'a self, moves: &'a PkgMoves) -> &'a str {
         match moves.0.get(&self.key[..self.pos - 1]) {
             Some(new) => new,
@@ -64,14 +91,14 @@ impl NameVersion {
     }
     /// Return the `"app-portage/emlop"` part, using the updated name (owned)
     ///
-    /// This is equivalent to `nv.moved().into_name()` but more efficient,
+    /// This is equivalent to `nv.moved(&moves).into_name()` but more efficient,
     pub fn into_moved_name(mut self, moves: &PkgMoves) -> String {
         match moves.0.get(&self.key[..self.pos - 1]) {
             Some(new) => new.clone(),
             None => {
                 self.key.truncate(self.pos - 1);
                 self.key
-            }
+            },
         }
     }
     /// Return the `"0.9.0"` part (ref)
@@ -85,6 +112,31 @@ impl NameVersion {
             self.pos = new.len() + 1;
         }
         self
+    }
+    /// Return from the start up to the specified [NameVersionPart] (owned)
+    pub fn into_part(mut self, part: NameVersionPart) -> String {
+        use NameVersionPart as P;
+        let cut = match part {
+            P::Categ => self.key.find('/').unwrap_or(self.pos - 1),
+            P::Name => self.pos - 1,
+            P::Major => self.version_part(1),
+            P::Minor => self.version_part(2),
+            P::Patch => self.version_part(3),
+            P::Revision => return self.key,
+        };
+        self.key.truncate(cut);
+        self.key
+    }
+    fn version_part(&self, mut count: usize) -> usize {
+        let mut cut = self.pos - 1;
+        for (n, c) in self.key[self.pos..].char_indices() {
+            match c {
+                '0'..='9' => cut = self.pos + n + 1,
+                '.' if count != 1 => count -= 1,
+                _ => break,
+            }
+        }
+        cut
     }
 }
 
@@ -225,7 +277,7 @@ impl ArgParse<String, ()> for ResumeKind {
 /// Map old ebuild names to new ones
 ///
 /// Portage keeps track of ebuild renames (for example `dev-util/lldb -> llvm-core/lldb`), in
-/// quarterly updates files. Emlop can use that info to retain merge statistics accros renames.
+/// quarterly updates files. Emlop can use that info to retain merge statistics across renames.
 ///
 /// [PkgMoves] holds the mapping, and [NameVersion] does the lookups.
 ///
@@ -458,6 +510,29 @@ mod tests {
             let nvh = NameVersion::try_new(&format!("{have}-1.2.3")).unwrap();
             let nvw = NameVersion::try_new(&format!("{want}-1.2.3")).unwrap();
             assert_eq!(nvh.moved(&moves), nvw, "{why}");
+        }
+    }
+
+    #[test]
+    fn nameversion_partial() {
+        use NameVersionPart as P;
+        let f = |s: &str, n| NameVersion::try_new(s).unwrap().into_part(n);
+        for (out, in_s, in_n) in [// Base cases
+                                  ("foo", "foo/bar-1.2.3-rc1", P::Categ),
+                                  ("foo/bar", "foo/bar-1.2.3.4-rc5", P::Name),
+                                  ("foo/bar-1", "foo/bar-1.2.3.4-rc5", P::Major),
+                                  ("foo/bar-1.2", "foo/bar-1.2.3.4-rc5", P::Minor),
+                                  ("foo/bar-1.2.3", "foo/bar-1.2.3.4-rc5", P::Patch),
+                                  ("foo/bar-1.2.3.4-rc5", "foo/bar-1.2.3.4-rc5", P::Revision),
+                                  // Short version
+                                  ("foo/bar-1", "foo/bar-1", P::Patch),
+                                  // Weird formats
+                                  ("foo/bar-1", "foo/bar-1foo", P::Patch),
+                                  ("foobar", "foobar-1.2", P::Categ),
+                                  ("foobar", "foobar-1.2", P::Name),
+                                  ("foo/bar-1foo", "foo/bar-1foo", P::Revision)]
+        {
+            assert_eq!(out, &f(in_s, in_n), "{in_s:?}.into_partial({in_n:?}) should be {out:?}");
         }
     }
 }

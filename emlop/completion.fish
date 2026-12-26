@@ -46,6 +46,7 @@ complete -c emlop -n "__fish_seen_subcommand_from stats" -s s -l show -d 'Show (
 complete -c emlop -n "__fish_seen_subcommand_from stats" -l mtimedbfile -d 'Location of portage mtimedb file' -r -F
 complete -c emlop -n "__fish_seen_subcommand_from stats" -s g -l groupby -d 'Group by (y)ear, (m)onth, (w)eek, (d)ay, (n)one' -x -a "year month week day none"
 complete -c emlop -n "__fish_seen_subcommand_from stats" -l avg -d 'Select function used to predict durations' -x -a "arith median weighted-arith weighted-median"
+complete -c emlop -n "__fish_seen_subcommand_from stats" -l aggregate -d 'Select part of package name/version to aggregate by' -x -a "category name major minor patch revision"
 complete -c emlop -n "__fish_seen_subcommand_from stats" -l limit -d 'Use the last <num> merge times to predict durations' -x -a "1 5 20 999"
 complete -c emlop -n "__fish_seen_subcommand_from stats" -s e -l exact -d 'Match <search> using plain string'
 complete -c emlop -n "__fish_seen_subcommand_from stats" -a "(emlop complete '$1')"

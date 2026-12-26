@@ -27,6 +27,7 @@ pub struct TomlStats {
     pub limit: Option<i64>,
     pub mtimedbfile: Option<String>,
     pub group: Option<String>,
+    pub aggregate: Option<String>,
 }
 #[derive(Deserialize, Debug)]
 pub struct TomlAccuracy {

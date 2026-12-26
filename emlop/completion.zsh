@@ -119,6 +119,7 @@ _emlop() {
 '--groupby=[Group by (y)ear, (m)onth, (w)eek, (d)ay, (n)one]:y,m,w,d,n:_default' \
 '--mtimedbfile=[Location of portage mtimedb file]:file:_default' \
 '--avg=[Select function used to predict durations]:fn:_default' \
+'--aggregate=[Select part of package name/version to aggregate by]:fn:_default' \
 '--limit=[Use the last <num> merge times to predict durations]:num:_default' \
 '-f+[Only parse log entries after <date/command>]:date:_default' \
 '--from=[Only parse log entries after <date/command>]:date:_default' \

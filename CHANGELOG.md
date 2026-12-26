@@ -1,19 +1,23 @@
 # 0.10.0 Unreleased
 
-Feature release
-
 ## Emlop
+
+Feature release: multi-log support, and some filtering and output refinements.
+
 * Support passing multiple emerge.log files
   - eg `emlop l -F /var/log/emerge.log -F /var/log/emerge.log.1.gz`
   - Glob patterns (eg `/var/log/emerge*` or `/var/log/emergre.[0-9].log`) are supported.
 * The `command` in `--from/--to=<nth>command` has been split into `firstrun` and `lastun`. The
   previous behavior (equivalent to `--from=<nth>lastrun` and `--to=<nth>firstrun`) was a bit
   confusing and inflexible. Variants `lastrun/last/l` and `firstrun/first/f` are accepted.
+* New `stats --aggregate={category,name,major,minor,patch,revision}` argument selects how ebuilds
+  are aggregated, for example grouping stats by whole categories (eg `dev-lang`) or by partial
+  version (eg `dev-lang/python-3.14`)
 
 ## Emlop-lib
 
 This first revision of the library comes with a fair number of breaking changes. Bringing new
-features but also trying to me more future- and fool-proof.
+features but also trying to be more future- and fool-proof.
 
 * `ELog::new()` now takes an array of `str|String`
   - Files are preparsed (for sorting purpose) and can be rejected at this early stage
@@ -21,10 +25,11 @@ features but also trying to me more future- and fool-proof.
   - The `NameVersion` methods match the ELogLine ones but are less error-prone and more composable
   - Renamed for clarity and conciseness: `ebuild->name`, `version->ver`, and `into_*` for owned variants
   - Added `moved()` and `{into_}moved_name()` methods, replacing `PkgMoves::get()`
+  - Added an `into_part()` method to get a more specific part of the NameVersion
 * `ElogError` was changed to an opaque struct
 * `HistBound::Run` has been removed in favor of `HistBound::{RunFirst,RunLast}`
 * Fix 'Z' timezone passed to `--from/--to`: treat it as UTC, not local
-* Removed `PkgMoves::get{_ref}()` in favor of NameVersion::{moved,inot_moved_name}()`
+* Removed `PkgMoves::get{_ref}()` in favor of `NameVersion::{moved,into_moved_name}()`
   - The new methods are more foolproof and slightly more efficient
 
 # 0.9.1 2026-10-24

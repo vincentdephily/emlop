@@ -80,6 +80,7 @@ pub struct ConfStats {
     pub lim: u16,
     pub mtimedbfile: String,
     pub group: Timespan,
+    pub agg_by: NameVersionPart,
 }
 pub struct ConfAccuracy {
     pub show: Show,
@@ -272,7 +273,8 @@ impl ConfStats {
                                     mtimedbfile,
                                     (),
                                     String::from("/var/cache/edb/mtimedb"))?,
-                  group: sel!(cli, toml, stats, group, (), Timespan::None)? })
+                  group: sel!(cli, toml, stats, group, (), Timespan::None)?,
+                  agg_by: sel!(cli, toml, stats, aggregate, (), NameVersionPart::Name)? })
     }
 }
 

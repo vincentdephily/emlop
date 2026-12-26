@@ -193,6 +193,20 @@ pub fn build_cli() -> Command {
                             .display_order(14)
                             .help_heading("Stats")
                             .help("Assume unkown binary packages take <secs> seconds to merge");
+    let h = "What part of 'categ/name-1.2.3.4-r5' to aggregate packages by\n  \
+             c|category:       app-portage\n  \
+             (default)|n|name: app-portage/emlop\n  \
+             m|major:          app-portage/emlop-1\n  \
+             i|minor:          app-portage/emlop-1.2\n  \
+             p|patch:          app-portage/emlop-1.2.3\n  \
+             r|revision:       app-portage/emlop-1.2.3.4-r5";
+    let agg = Arg::new("aggregate").long("aggregate")
+                                   .value_name("part")
+                                   .num_args(1)
+                                   .display_order(15)
+                                   .help_heading("Stats")
+                                   .help(h.split_once('\n').unwrap().0)
+                                   .long_help(h);
 
     ////////////////////////////////////////////////////////////
     // Format arguments
@@ -428,6 +442,7 @@ pub fn build_cli() -> Command {
                                          .long_about(h)
                                          .arg(show_s)
                                          .arg(group)
+                                         .arg(agg)
                                          .arg(&exact)
                                          .arg(&pkg)
                                          .arg(&mtimedbfile)

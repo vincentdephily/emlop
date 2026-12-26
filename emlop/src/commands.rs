@@ -165,7 +165,8 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
             },
             ELogLine::MergeStop { ts, nv, .. } => {
                 if let Some((start_ts, bin)) = merge_start.remove(nv.name_ver()) {
-                    let (tc, tb, _) = pkg_time.entry(nv.into_moved_name(&moves)).or_default();
+                    let (tc, tb, _) =
+                        pkg_time.entry(nv.moved(&moves).into_part(sc.agg_by)).or_default();
                     if bin {
                         tb.insert(ts - start_ts);
                     } else {
@@ -178,7 +179,8 @@ pub fn cmd_stats(gc: Conf, sc: ConfStats) -> Result<bool, Error> {
             },
             ELogLine::UnmergeStop { ts, nv, .. } => {
                 if let Some(start_ts) = unmerge_start.remove(nv.name_ver()) {
-                    let (_, _, times) = pkg_time.entry(nv.into_moved_name(&moves)).or_default();
+                    let (_, _, times) =
+                        pkg_time.entry(nv.moved(&moves).into_part(sc.agg_by)).or_default();
                     times.insert(ts - start_ts);
                 }
             },

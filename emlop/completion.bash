@@ -243,7 +243,7 @@ _emlop() {
             return 0
             ;;
         emlop__subcmd__stats)
-            opts="[search]... -s -g -e -f -t -H -S -o -F -v -h --show --groupby --exact --avg --limit --mtimedbfile --from --to --header --showskip --duration --date --utc --color --theme --tty --output --logfile --help"
+            opts="[search]... -s -g -e -f -t -H -S -o -F -v -h --show --groupby --aggregate --exact --avg --limit --mtimedbfile --from --to --header --showskip --duration --date --utc --color --theme --tty --output --logfile --help"
             if [[ ${cur} == -* ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -284,6 +284,9 @@ _emlop() {
                     ;;
                 --avg)
                     COMPREPLY=($(compgen -W "arith median weighted-arith weighted-median" "${cur}"))
+                    ;;
+                --aggregate)
+                    COMPREPLY=($(compgen -W "category name major minor patch revision" "${cur}"))
                     ;;
                 --limit)
                     COMPREPLY=($(compgen -W "1 5 20 999" "${cur}"))
