@@ -28,7 +28,7 @@ pub struct FmtProc<'a>(/// process
 impl Disp for FmtProc<'_> {
     fn out(&self, buf: &mut Vec<u8>, gc: &Conf) -> usize {
         let FmtProc(Proc { cmdline, pid, .. }, indent, width) = *self;
-        let (cnt, clr) = (gc.cnt.val, gc.clr.val);
+        let (cnt, clr) = (gc.th.cnt.val, gc.th.clr.val);
 
         // Skip path and interpreter from command line
         let mut cmdstart = 0;

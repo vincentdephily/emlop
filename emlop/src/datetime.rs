@@ -50,9 +50,9 @@ impl Disp for FmtDate {
     fn out(&self, buf: &mut Vec<u8>, conf: &Conf) -> usize {
         let start = buf.len();
         if conf.date_fmt.0.is_empty() {
-            write!(buf, "{}{}", conf.date.val, self.0).expect("write to buf");
+            write!(buf, "{}{}", conf.th.date.val, self.0).expect("write to buf");
         } else {
-            buf.extend(conf.date.val.bytes());
+            buf.extend(conf.th.date.val.bytes());
             OffsetDateTime::from_unix_timestamp(self.0).expect("unix from i64")
                                                        .to_offset(conf.date_offset)
                                                        .format_into(buf, &conf.date_fmt.0)
@@ -151,7 +151,7 @@ impl crate::table::Disp for FmtDur {
         use DurationStyle::*;
         let unsure = self.0 < 0;
         let sec = if self.0 < i64::MIN / 2 { i64::MAX + self.0 + 1 } else { self.0 };
-        let dur = conf.dur.val;
+        let dur = conf.th.dur.val;
         let start = buf.len();
         match conf.dur_fmt {
             _ if sec < 0 => (),
@@ -175,7 +175,7 @@ impl crate::table::Disp for FmtDur {
             },
         }
         if unsure {
-            wtb!(buf, "{}?", conf.qmark.val);
+            wtb!(buf, "{}?", conf.th.qmark.val);
         }
         emlop_lib::Ansi::len(&buf[start..])
     }

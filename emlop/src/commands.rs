@@ -46,7 +46,7 @@ pub fn cmd_log(gc: Conf, sc: ConfLog) -> Result<bool, Error> {
                 if found <= sc.first {
                     tbl.row([&[&FmtDate(if sc.starttime { started } else { ts })],
                              &[&FmtDur(ts - started)],
-                             &[if bin { &gc.binmerge } else { &gc.merge }, &nv.name_ver()]]);
+                             &[if bin { &gc.th.binmerge } else { &gc.th.merge }, &nv.name_ver()]]);
                 }
             },
             ELogLine::UnmergeStart { ts, nv, .. } => {
@@ -59,7 +59,7 @@ pub fn cmd_log(gc: Conf, sc: ConfLog) -> Result<bool, Error> {
                 if found <= sc.first {
                     tbl.row([&[&FmtDate(if sc.starttime { started } else { ts })],
                              &[&FmtDur(ts - started)],
-                             &[&gc.unmerge, &nv.name_ver()]]);
+                             &[&gc.th.unmerge, &nv.name_ver()]]);
                 }
             },
             ELogLine::SyncStart { ts } => {
@@ -72,7 +72,7 @@ pub fn cmd_log(gc: Conf, sc: ConfLog) -> Result<bool, Error> {
                 if found <= sc.first {
                     tbl.row([&[&FmtDate(if sc.starttime { started } else { ts })],
                              &[&FmtDur(ts - started)],
-                             &[&gc.sync, &"Sync ", &repo]]);
+                             &[&gc.th.sync, &"Sync ", &repo]]);
                 }
             },
         }
@@ -81,7 +81,7 @@ pub fn cmd_log(gc: Conf, sc: ConfLog) -> Result<bool, Error> {
         }
     }
     if gc.showskip && found >= sc.first {
-        tbl.skiprow(&[&gc.skip, &"(skip last ", &(found - sc.first), &")"]);
+        tbl.skiprow(&[&gc.th.skip, &"(skip last ", &(found - sc.first), &")"]);
     }
     Ok(found > 0)
 }
@@ -236,17 +236,17 @@ fn cmd_stats_group(gc: &Conf,
         let c = run_args.get(&CmdKind::Clean).unwrap_or(&0);
         let s = run_args.get(&CmdKind::Sync).unwrap_or(&0);
         tblc.row([&[&group],
-                  &[&gc.cnt, &(m + c + s)],
-                  &[&gc.cnt, m],
-                  &[&gc.cnt, c],
-                  &[&gc.cnt, s]]);
+                  &[&gc.th.cnt, &(m + c + s)],
+                  &[&gc.th.cnt, m],
+                  &[&gc.th.cnt, c],
+                  &[&gc.th.cnt, s]]);
     }
     // Syncs
     if sc.show.sync && !sync_time.is_empty() {
         for (repo, time) in sync_time {
             tbls.row([&[&group],
-                      &[&gc.sync, repo],
-                      &[&gc.cnt, &time.count],
+                      &[&gc.th.sync, repo],
+                      &[&gc.th.cnt, &time.count],
                       &[&FmtDur(time.tot)],
                       &[&FmtDur(time.pred(sc.lim, sc.avg).unwrap_or(-1))]]);
         }
@@ -255,14 +255,14 @@ fn cmd_stats_group(gc: &Conf,
     if sc.show.pkg && !pkg_time.is_empty() {
         for (pkg, (merge, binmerge, unmerge)) in pkg_time {
             tblp.row([&[&group],
-                      &[&gc.pkg, pkg],
-                      &[&gc.cnt, &merge.count],
+                      &[&gc.th.pkg, pkg],
+                      &[&gc.th.cnt, &merge.count],
                       &[&FmtDur(merge.tot)],
                       &[&FmtDur(merge.pred(sc.lim, sc.avg).unwrap_or(-1))],
-                      &[&gc.cnt, &binmerge.count],
+                      &[&gc.th.cnt, &binmerge.count],
                       &[&FmtDur(binmerge.tot)],
                       &[&FmtDur(binmerge.pred(sc.lim, sc.avg).unwrap_or(-1))],
-                      &[&gc.cnt, &unmerge.count],
+                      &[&gc.th.cnt, &unmerge.count],
                       &[&FmtDur(unmerge.tot)],
                       &[&FmtDur(unmerge.pred(sc.lim, sc.avg).unwrap_or(-1))]]);
         }
@@ -284,13 +284,13 @@ fn cmd_stats_group(gc: &Conf,
             unmerge_count += unmerge.count;
         }
         tblt.row([&[&group],
-                  &[&gc.cnt, &merge_count],
+                  &[&gc.th.cnt, &merge_count],
                   &[&FmtDur(merge_time)],
                   &[&FmtDur(merge_time.checked_div(merge_count).unwrap_or(-1))],
-                  &[&gc.cnt, &binmerge_count],
+                  &[&gc.th.cnt, &binmerge_count],
                   &[&FmtDur(binmerge_time)],
                   &[&FmtDur(binmerge_time.checked_div(binmerge_count).unwrap_or(-1))],
-                  &[&gc.cnt, &unmerge_count],
+                  &[&gc.th.cnt, &unmerge_count],
                   &[&FmtDur(unmerge_time)],
                   &[&FmtDur(unmerge_time.checked_div(unmerge_count).unwrap_or(-1))]]);
     }
@@ -318,7 +318,7 @@ fn proc_rows(now: i64,
     else if gc.showskip {
         let count = einfo.count(proc.pid) - 1;
         if count > 0 {
-            tbl.skiprow(&[&"  ".repeat(depth + 1), &gc.skip, &"(skip ", &count, &" below)"]);
+            tbl.skiprow(&[&"  ".repeat(depth + 1), &gc.th.skip, &"(skip ", &count, &" below)"]);
         }
     }
 }
@@ -444,11 +444,11 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
         if sc.show.merge && totcount <= sc.first {
             if elapsed > 0 {
                 let stage = get_buildlog(&p, &sc.tmpdirs, 50).unwrap_or_default();
-                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.nv.name_ver()],
+                tbl.row([&[if p.bin { &gc.th.binpkg } else { &gc.th.pkg }, &p.nv.name_ver()],
                          &[&fmtpred],
-                         &[&gc.clr, &"- ", &FmtDur(elapsed), &gc.clr, &stage]]);
+                         &[&gc.th.clr, &"- ", &FmtDur(elapsed), &gc.th.clr, &stage]]);
             } else {
-                tbl.row([&[if p.bin { &gc.binpkg } else { &gc.pkg }, &p.nv.name_ver()],
+                tbl.row([&[if p.bin { &gc.th.binpkg } else { &gc.th.pkg }, &p.nv.name_ver()],
                          &[&fmtpred],
                          &[]]);
             }
@@ -456,34 +456,34 @@ pub fn cmd_predict(gc: Conf, mut sc: ConfPred) -> Result<bool, Error> {
     }
     let lastskip = totcount.saturating_sub(sc.first);
     if sc.show.merge && gc.showskip && lastskip > 0 {
-        tbl.skiprow(&[&gc.skip, &"(skip last ", &lastskip, &")"]);
+        tbl.skiprow(&[&gc.th.skip, &"(skip last ", &lastskip, &")"]);
     }
     // Print summary line
     if sc.show.tot {
         let mut s: Vec<&dyn Disp> = vec![&"Estimate for "];
         if totbuild > 0 {
-            s.extend([&gc.cnt as &dyn Disp,
+            s.extend([&gc.th.cnt as &dyn Disp,
                       &totbuild,
-                      &gc.clr,
+                      &gc.th.clr,
                       if totbuild > 1 { &" builds" } else { &" build" }]);
         }
         if totbin > 0 {
             s.extend([if totbuild > 0 { &", " } else { &"" } as &dyn Disp,
-                      &gc.cnt,
+                      &gc.th.cnt,
                       &totbin,
-                      &gc.clr,
+                      &gc.th.clr,
                       if totbin > 1 { &" binaries" } else { &" binary" }]);
         }
         if totunknown > 0 {
-            s.extend([&", " as &dyn Disp, &gc.cnt, &totunknown, &gc.clr, &" unknown"]);
+            s.extend([&", " as &dyn Disp, &gc.th.cnt, &totunknown, &gc.th.clr, &" unknown"]);
         }
         let e = FmtDur(totelapsed);
         if totelapsed > 0 {
-            s.extend([&", " as &dyn Disp, &e, &gc.clr, &" elapsed"]);
+            s.extend([&", " as &dyn Disp, &e, &gc.th.clr, &" elapsed"]);
         }
         tbl.row([&s,
-                 &[&FmtDur(totpredict), &gc.clr],
-                 &[&"@ ", &gc.dur, &FmtDate(now + totpredict)]]);
+                 &[&FmtDur(totpredict), &gc.th.clr],
+                 &[&"@ ", &gc.th.dur, &FmtDate(now + totpredict)]]);
     }
     Ok(totcount > 0)
 }
@@ -542,7 +542,7 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
                         None => {
                             if sc.show.merge {
                                 tbl.row([&[&FmtDate(ts)],
-                                         &[if bin { &gc.binmerge } else { &gc.merge },
+                                         &[if bin { &gc.th.binmerge } else { &gc.th.merge },
                                            &nv.name_ver()],
                                          &[&FmtDur(real)],
                                          &[],
@@ -554,12 +554,12 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
                             let err = (pred - real) as f64 * 100.0 / real as f64;
                             if sc.show.merge {
                                 tbl.row([&[&FmtDate(ts)],
-                                         &[if bin { &gc.binmerge } else { &gc.merge },
+                                         &[if bin { &gc.th.binmerge } else { &gc.th.merge },
                                            &nv.name_ver()],
                                          &[&FmtDur(real)],
                                          &[&FmtDur(pred)],
-                                         &[&gc.cnt, &samples],
-                                         &[&gc.clr, &format!("{err:.1}")]])
+                                         &[&gc.th.cnt, &samples],
+                                         &[&gc.th.clr, &format!("{err:.1}")]])
                             }
                             pkg_errs.entry((nv.into_name(), bin)).or_default().push(err);
                         },
@@ -580,9 +580,9 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
         let mut tbl = Table::new(&gc).align_left(0).header(h);
         for (&(ref p, b), errs) in &pkg_errs {
             let s = Stats::from(errs);
-            tbl.row([&[if b { &gc.binpkg } else { &gc.pkg }, &p],
-                     &[&gc.cnt, &s.count],
-                     &[&gc.clr, &format!("{:.1}", s.min)],
+            tbl.row([&[if b { &gc.th.binpkg } else { &gc.th.pkg }, &p],
+                     &[&gc.th.cnt, &s.count],
+                     &[&gc.th.clr, &format!("{:.1}", s.min)],
                      &[&format!("{:.1}", s.max)],
                      &[&format!("{:.1}", s.arith)],
                      &[&format!("{:.1}", s.stddev)]]);
@@ -594,8 +594,8 @@ pub fn cmd_accuracy(gc: Conf, sc: ConfAccuracy) -> Result<bool, Error> {
             Table::new(&gc).header(["Estimates", "Min", "Max", "Abs arith mean", "Stddev"]);
         let errs: Vec<f64> = pkg_errs.values().flatten().copied().collect();
         let s = Stats::from(&errs);
-        tbl.row([&[&gc.cnt, &s.count],
-                 &[&gc.clr, &format!("{:.1}", s.min)],
+        tbl.row([&[&gc.th.cnt, &s.count],
+                 &[&gc.th.clr, &format!("{:.1}", s.min)],
                  &[&format!("{:.1}", s.max)],
                  &[&format!("{:.1}", s.arith)],
                  &[&format!("{:.1}", s.stddev)]]);

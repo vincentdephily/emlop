@@ -8,7 +8,7 @@ mod types;
 pub use crate::config::types::*;
 use crate::{config::toml::Toml,
             datetime::{DateStyle, Timespan, get_offset},
-            theme::{AnsiStr, Theme}};
+            theme::Theme};
 use anyhow::Error;
 use clap::ArgMatches;
 use emlop_lib::*;
@@ -27,19 +27,7 @@ pub enum Configs {
 ///
 /// Using raw `set/clear` ANSI colors instead of some `paint()` method to simplify alignment.
 pub struct Conf {
-    pub pkg: AnsiStr,
-    pub binpkg: AnsiStr,
-    pub merge: AnsiStr,
-    pub binmerge: AnsiStr,
-    pub unmerge: AnsiStr,
-    pub sync: AnsiStr,
-    pub date: AnsiStr,
-    pub dur: AnsiStr,
-    pub cnt: AnsiStr,
-    pub qmark: AnsiStr,
-    pub skip: AnsiStr,
-    pub clr: AnsiStr,
-    pub lineend: &'static [u8],
+    pub th: Theme,
     pub header: bool,
     pub showskip: bool,
     pub dur_fmt: DurationStyle,
@@ -172,11 +160,14 @@ impl Conf {
                 Tty::Inout => (true, true),
                 Tty::None => (false, false),
             };
-        let color = sel!(cli, toml, color, ttyout, ttyout)?;
+        let theme = if sel!(cli, toml, color, ttyout, ttyout)? {
+            Theme::color().update(toml.theme.as_ref(), "theme")?
+                          .update(cli.get_one("theme"), "--theme")?
+        } else {
+            Theme::nocolor()
+        };
         let outdef = if ttyout { OutStyle::Columns } else { OutStyle::Tab };
         let offset = get_offset(sel!(cli, toml, utc, (), false)?);
-        let theme = Theme::new().update(toml.theme.as_ref(), "theme")?
-                                .update(cli.get_one("theme"), "--theme")?;
         let logfiles = if let Some(a) = cli.get_many::<String>("logfile") {
             a.cloned().collect()
         } else if let Some(ref a) = toml.logfile {
@@ -190,19 +181,7 @@ impl Conf {
                          .map_or(Ok(HistBound::None), |d| HistBound::parse(d, offset, "--from"))?,
                   to: cli.get_one("to")
                          .map_or(Ok(HistBound::None), |d| HistBound::parse(d, offset, "--to"))?,
-                  pkg: AnsiStr::from(if color { theme.merge } else { "" }),
-                  binpkg: AnsiStr::from(if color { theme.binmerge } else { "" }),
-                  merge: AnsiStr::from(if color { theme.merge } else { ">>> " }),
-                  binmerge: AnsiStr::from(if color { theme.binmerge } else { ">>> " }),
-                  unmerge: AnsiStr::from(if color { theme.unmerge } else { "<<< " }),
-                  sync: AnsiStr::from(if color { theme.sync } else { "" }),
-                  dur: AnsiStr::from(if color { theme.duration } else { "" }),
-                  cnt: AnsiStr::from(if color { theme.count } else { "" }),
-                  date: AnsiStr::from(if color { theme.date } else { "" }),
-                  qmark: AnsiStr::from(if color { theme.qmark } else { "" }),
-                  skip: AnsiStr::from(if color { theme.skip } else { "" }),
-                  clr: AnsiStr::from(if color { "\x1B[m" } else { "" }),
-                  lineend: if color { b"\x1B[m\n" } else { b"\n" },
+                  th: theme,
                   header: sel!(cli, toml, header, (), false)?,
                   showskip: sel!(cli, toml, showskip, (), false)?,
                   dur_fmt: sel!(cli, toml, duration, (), DurationStyle::Hms)?,

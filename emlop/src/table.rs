@@ -144,8 +144,9 @@ impl<'a, const N: usize> Table<'a, N> {
         }
         // Print skip row
         if self.conf.showskip && self.skip > 0 {
-            writeln!(out, "{}(skip first {}){}", self.conf.skip.val, self.skip, self.conf.clr.val)
-                .unwrap_or(());
+            writeln!(out,
+                     "{}(skip first {}){}",
+                     self.conf.th.skip.val, self.skip, self.conf.th.clr.val).unwrap_or(());
         }
         // Print body
         for row in &self.rows[header_end..] {
@@ -191,7 +192,7 @@ impl<'a, const N: usize> Table<'a, N> {
             }
             first = false;
         }
-        out.write_all(self.conf.lineend).unwrap_or(());
+        out.write_all(self.conf.th.ln).unwrap_or(());
     }
 
     #[cfg(test)]
@@ -317,7 +318,7 @@ mod test {
         let conf = Conf::from_str("emlop log --color=y --output=c");
         let mut t = Table::<2>::new(&conf).align_left(0);
         t.row([&[&"123"], &[&1]]);
-        t.row([&[&conf.merge, &1, &conf.dur, &2, &conf.cnt, &3, &conf.clr], &[&1]]);
+        t.row([&[&conf.th.merge, &1, &conf.th.dur, &2, &conf.th.cnt, &3, &conf.th.clr], &[&1]]);
         let res = "123  1\x1B[m\n\
                    \x1B[1;32m1\x1B[1;35m2\x1B[0;33m3\x1B[m  1\x1B[m\n";
         let (l1, l2) = res.split_once('\n').expect("two lines");
@@ -331,7 +332,7 @@ mod test {
         let conf = Conf::from_str("emlop log --color=n --output=c");
         let mut t = Table::<2>::new(&conf).align_left(0);
         t.row([&[&"123"], &[&1]]);
-        t.row([&[&conf.merge, &1, &conf.dur, &2, &conf.cnt, &3, &conf.clr], &[&1]]);
+        t.row([&[&conf.th.merge, &1, &conf.th.dur, &2, &conf.th.cnt, &3, &conf.th.clr], &[&1]]);
         let res = "123      1\n\
                    >>> 123  1\n";
         assert_eq!(t.to_string(), res);
