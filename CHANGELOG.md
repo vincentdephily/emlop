@@ -13,6 +13,7 @@ Feature release: multi-log support, and some filtering and output refinements.
 * New `stats --aggregate={category,name,major,minor,patch,revision}` argument selects how ebuilds
   are aggregated, for example grouping stats by whole categories (eg `dev-lang`) or by partial
   version (eg `dev-lang/python-3.14`)
+* Support coloring dates with `--theme date:...`
 
 ## Emlop-lib
 

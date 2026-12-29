@@ -308,7 +308,7 @@ pub fn build_cli() -> Command {
                              .long_help(h);
     let h = "Set terminal colors\n\
              Argument should be a space-separated list of <key>:<SGR> strings, where\n  \
-             <key> is one of merge, binmerge, unmerge, sync, duration, qmark, or skip\n  \
+             <key> is one of merge, binmerge, unmerge, sync, date, duration, qmark, or skip\n  \
              <SGR> is an Ansi SGR code (\
              https://en.wikipedia.org/wiki/ANSI_escape_code#Select_Graphic_Rendition_parameters)\n\
              Eg: \"count:0 duration:1;3;37\" sets counts to unstyled and durations to bright italic white";

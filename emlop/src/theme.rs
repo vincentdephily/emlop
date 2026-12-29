@@ -27,6 +27,7 @@ pub struct Theme {
     pub binmerge: &'static str,
     pub unmerge: &'static str,
     pub sync: &'static str,
+    pub date: &'static str,
     pub duration: &'static str,
     pub count: &'static str,
     pub qmark: &'static str,
@@ -38,6 +39,7 @@ impl Theme {
                binmerge: "\x1B[0;32m",
                unmerge: "\x1B[1;31m",
                sync: "\x1B[1;36m",
+               date: "\x1B[0m",
                duration: "\x1B[1;35m",
                count: "\x1B[0;33m",
                qmark: "\x1B[0m",
@@ -60,12 +62,13 @@ impl Theme {
                     "binmerge" => self.binmerge = val.leak(),
                     "unmerge" => self.unmerge = val.leak(),
                     "sync" => self.sync = val.leak(),
+                    "date" => self.date = val.leak(),
                     "duration" => self.duration = val.leak(),
                     "count" => self.count = val.leak(),
                     "qmark" => self.qmark = val.leak(),
                     "skip" => self.skip = val.leak(),
                     _ => {
-                        let p = "merge binmerge unmerge sync duration count qmark skip";
+                        let p = "merge binmerge unmerge sync date duration count qmark skip";
                         return Err(ArgError::new(kv, src).msg("Unexpected key").pos(p));
                     },
                 }
